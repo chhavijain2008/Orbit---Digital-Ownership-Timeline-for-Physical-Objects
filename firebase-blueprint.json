@@ -1,0 +1,546 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user profile in ORBIT",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "User email address" },
+        "photoURL": { "type": "string", "description": "User avatar URL" },
+        "walletAddress": { "type": "string", "description": "Ethereum wallet address" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "description": "Last update timestamp" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Asset": {
+      "title": "Physical Object Asset",
+      "description": "Physical object registered on ORBIT with cryptographic passport",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique object ID e.g. orbit-7821" },
+        "orbitId": { "type": "string", "description": "Display passport ID e.g. ORBIT #7821" },
+        "name": { "type": "string", "description": "Object name" },
+        "category": { "type": "string", "description": "Asset category" },
+        "brand": { "type": "string", "description": "Manufacturer brand" },
+        "model": { "type": "string", "description": "Model name or number" },
+        "serialNumber": { "type": "string", "description": "Physical serial number" },
+        "serialHash": { "type": "string", "description": "SHA-256 fingerprint hash" },
+        "manufactureYear": { "type": "number", "description": "Manufacturing year" },
+        "condition": { "type": "string", "description": "Item condition" },
+        "description": { "type": "string", "description": "Description and provenance details" },
+        "imageUrl": { "type": "string", "description": "Asset image URL" },
+        "registeredAt": { "type": "string", "description": "Registration ISO date" },
+        "currentOwnerAddress": { "type": "string", "description": "Ethereum address of current owner" },
+        "currentOwnerName": { "type": "string", "description": "Display name of current owner" },
+        "status": { "type": "string", "description": "Lifecycle status: ACTIVE, LOST, CLAIM_PENDING, TRANSFERRED, RECOVERED" },
+        "recoveryRewardEth": { "type": "string", "description": "Bounty reward in ETH" },
+        "escrowLocked": { "type": "boolean", "description": "Whether reward is locked in escrow" },
+        "lostDate": { "type": "string", "description": "Date reported lost if applicable" },
+        "lostLocation": { "type": "string", "description": "Location lost if applicable" },
+        "lostInstructions": { "type": "string", "description": "Finder instructions if lost" },
+        "creatorUid": { "type": "string", "description": "Firebase UID of creator" },
+        "ownerUid": { "type": "string", "description": "Firebase UID of owner" }
+      },
+      "required": ["id", "orbitId", "name", "category", "serialNumber", "serialHash", "currentOwnerAddress", "status"]
+    },
+    "AssetEvent": {
+      "title": "Asset Event / Timeline Record",
+      "description": "Chronological history record for an asset",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Event ID" },
+        "assetId": { "type": "string", "description": "ID of parent asset" },
+        "type": { "type": "string", "description": "Event type" },
+        "timestamp": { "type": "string", "description": "ISO timestamp" },
+        "blockNumber": { "type": "number", "description": "Block number" },
+        "txHash": { "type": "string", "description": "Transaction hash" },
+        "actorAddress": { "type": "string", "description": "Actor wallet address" },
+        "actorName": { "type": "string", "description": "Actor display name" },
+        "title": { "type": "string", "description": "Event summary title" },
+        "description": { "type": "string", "description": "Detailed description" }
+      },
+      "required": ["id", "assetId", "type", "timestamp", "title"]
+    },
+    "Transfer": {
+      "title": "Transfer",
+      "description": "Ownership transfer record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Transfer ID" },
+        "assetId": { "type": "string", "description": "Transferred asset ID" },
+        "fromAddress": { "type": "string", "description": "Previous owner wallet" },
+        "toAddress": { "type": "string", "description": "New owner wallet" },
+        "fromName": { "type": "string", "description": "Previous owner name" },
+        "toName": { "type": "string", "description": "New owner name" },
+        "status": { "type": "string", "description": "Transfer status: completed, pending" },
+        "initiatedAt": { "type": "string", "description": "Initiation timestamp" },
+        "completedAt": { "type": "string", "description": "Completion timestamp" },
+        "txHash": { "type": "string", "description": "Blockchain tx hash" }
+      },
+      "required": ["id", "assetId", "fromAddress", "toAddress", "status"]
+    },
+    "Repair": {
+      "title": "Repair Record",
+      "description": "Service and repair log",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Repair ID" },
+        "assetId": { "type": "string", "description": "Asset ID" },
+        "serviceCenter": { "type": "string", "description": "Authorized service center" },
+        "title": { "type": "string", "description": "Title of maintenance" },
+        "description": { "type": "string", "description": "Description of work done" },
+        "invoiceHash": { "type": "string", "description": "Hash of invoice" },
+        "costEth": { "type": "string", "description": "Cost in ETH" },
+        "timestamp": { "type": "string", "description": "Timestamp" }
+      },
+      "required": ["id", "assetId", "title", "description", "timestamp"]
+    },
+    "RecoveryClaim": {
+      "title": "Recovery Claim",
+      "description": "Found claim for a lost asset",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Claim ID" },
+        "assetId": { "type": "string", "description": "Asset ID" },
+        "finderAddress": { "type": "string", "description": "Finder wallet address" },
+        "contactRelay": { "type": "string", "description": "Secure contact relay" },
+        "foundLocation": { "type": "string", "description": "Location item was found" },
+        "finderNotes": { "type": "string", "description": "Finder notes" },
+        "handshakeCode": { "type": "string", "description": "Cryptographic handover handshake code" },
+        "status": { "type": "string", "description": "Claim status" },
+        "createdAt": { "type": "string", "description": "Submission timestamp" }
+      },
+      "required": ["id", "assetId", "finderAddress", "handshakeCode", "status"]
+    },
+    "MarketplaceListing": {
+      "title": "Marketplace Listing",
+      "description": "Passport-backed physical object listing on ORBIT P2P Marketplace",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "objectId": { "type": "string", "maxLength": 128 },
+        "orbitId": { "type": "string", "maxLength": 64 },
+        "sellerAddress": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "sellerVerified": { "type": "boolean" },
+        "priceEth": { "type": "string", "maxLength": 32 },
+        "agreedPriceEth": { "type": "string", "maxLength": 32 },
+        "agreedBuyerAddress": { "type": "string", "maxLength": 128 },
+        "agreedBuyerName": { "type": "string", "maxLength": 120 },
+        "agreedOfferId": { "type": "string", "maxLength": 128 },
+        "listedAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "status": {
+          "type": "string",
+          "enum": ["AVAILABLE", "CONNECTION_REQUESTED", "NEGOTIATING", "PRICE_AGREED", "SOLD", "WITHDRAWN", "ACTIVE", "CANCELLED"]
+        },
+        "soldToAddress": { "type": "string", "maxLength": 128 },
+        "soldToName": { "type": "string", "maxLength": 120 },
+        "soldAt": { "type": "string", "maxLength": 64 },
+        "saleTxHash": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "objectId", "sellerAddress", "sellerName", "priceEth", "listedAt", "status"]
+    },
+    "MarketplaceConnection": {
+      "title": "Marketplace Connection Request",
+      "description": "Buyer-to-owner connection request for a specific marketplace listing",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "listingId": { "type": "string", "maxLength": 128 },
+        "objectId": { "type": "string", "maxLength": 128 },
+        "orbitId": { "type": "string", "maxLength": 64 },
+        "objectName": { "type": "string", "maxLength": 180 },
+        "objectImageUrl": { "type": "string", "maxLength": 512 },
+        "listedPriceEth": { "type": "string", "maxLength": 32 },
+        "buyerAddress": { "type": "string", "maxLength": 128 },
+        "buyerName": { "type": "string", "maxLength": 120 },
+        "buyerVerified": { "type": "boolean" },
+        "sellerAddress": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "sellerVerified": { "type": "boolean" },
+        "introMessage": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED"] },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "respondedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "listingId", "objectId", "buyerAddress", "sellerAddress", "status", "createdAt"]
+    },
+    "MarketplaceConversation": {
+      "title": "Marketplace Conversation",
+      "description": "Private buyer-seller conversation tied to a single marketplace listing",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "connectionId": { "type": "string", "maxLength": 128 },
+        "listingId": { "type": "string", "maxLength": 128 },
+        "objectId": { "type": "string", "maxLength": 128 },
+        "orbitId": { "type": "string", "maxLength": 64 },
+        "objectName": { "type": "string", "maxLength": 180 },
+        "objectImageUrl": { "type": "string", "maxLength": 512 },
+        "listedPriceEth": { "type": "string", "maxLength": 32 },
+        "buyerAddress": { "type": "string", "maxLength": 128 },
+        "buyerName": { "type": "string", "maxLength": 120 },
+        "sellerAddress": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["ACTIVE", "PRICE_AGREED", "COMPLETED", "CLOSED"] },
+        "agreedPriceEth": { "type": "string", "maxLength": 32 },
+        "agreedOfferId": { "type": "string", "maxLength": 128 },
+        "latestOfferId": { "type": "string", "maxLength": 128 },
+        "latestOfferAmountEth": { "type": "string", "maxLength": 32 },
+        "latestOfferStatus": { "type": "string", "maxLength": 32 },
+        "latestOfferByRole": { "type": "string", "enum": ["BUYER", "SELLER"] },
+        "lastMessageText": { "type": "string", "maxLength": 1000 },
+        "lastMessageAt": { "type": "string", "maxLength": 64 },
+        "lastMessageSenderAddress": { "type": "string", "maxLength": 128 },
+        "unreadByBuyer": { "type": "number" },
+        "unreadBySeller": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "connectionId", "listingId", "objectId", "buyerAddress", "sellerAddress", "status", "createdAt"]
+    },
+    "MarketplaceMessage": {
+      "title": "Marketplace Chat Message",
+      "description": "Message inside a private buyer-seller conversation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "listingId": { "type": "string", "maxLength": 128 },
+        "senderAddress": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderRole": { "type": "string", "enum": ["BUYER", "SELLER", "SYSTEM"] },
+        "kind": { "type": "string", "enum": ["TEXT", "OFFER_EVENT", "SYSTEM"] },
+        "text": { "type": "string", "maxLength": 1000 },
+        "offerId": { "type": "string", "maxLength": 128 },
+        "offerAmountEth": { "type": "string", "maxLength": 32 },
+        "offerStatus": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["SENDING", "SENT", "DELIVERED", "READ"] },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "readAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "conversationId", "listingId", "senderAddress", "senderRole", "kind", "text", "status", "createdAt"]
+    },
+    "MarketplaceOffer": {
+      "title": "Marketplace Price Offer",
+      "description": "Structured price offer or counteroffer inside a buyer-seller negotiation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "connectionId": { "type": "string", "maxLength": 128 },
+        "listingId": { "type": "string", "maxLength": 128 },
+        "objectId": { "type": "string", "maxLength": 128 },
+        "buyerAddress": { "type": "string", "maxLength": 128 },
+        "buyerName": { "type": "string", "maxLength": 120 },
+        "sellerAddress": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "proposedByAddress": { "type": "string", "maxLength": 128 },
+        "proposedByRole": { "type": "string", "enum": ["BUYER", "SELLER"] },
+        "amountEth": { "type": "string", "maxLength": 32 },
+        "listedPriceEth": { "type": "string", "maxLength": 32 },
+        "note": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "ACCEPTED", "REJECTED", "COUNTEROFFER_RECEIVED", "WITHDRAWN", "EXPIRED"]
+        },
+        "parentOfferId": { "type": "string", "maxLength": 128 },
+        "roundNumber": { "type": "number" },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "respondedAt": { "type": "string", "maxLength": 64 },
+        "respondedByAddress": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "conversationId", "listingId", "objectId", "buyerAddress", "sellerAddress", "proposedByAddress", "proposedByRole", "amountEth", "status", "roundNumber", "createdAt"]
+    },
+    "MarketplaceNotification": {
+      "title": "Marketplace Notification",
+      "description": "In-app notification for connection requests, messages, offers, and status changes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "recipientAddress": { "type": "string", "maxLength": 128 },
+        "actorAddress": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "maxLength": 48 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 500 },
+        "listingId": { "type": "string", "maxLength": 128 },
+        "objectId": { "type": "string", "maxLength": 128 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "connectionId": { "type": "string", "maxLength": 128 },
+        "offerId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "recipientAddress", "actorAddress", "type", "title", "message", "listingId", "objectId", "read", "createdAt"]
+    },
+    "AuthorizedProvider": {
+      "title": "Authorized Repair Provider",
+      "description": "Verified manufacturer, repair centre, or inspection lab permitted to issue verified repair attestations",
+      "type": "object",
+      "properties": {
+        "address": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "providerType": { "type": "string", "enum": ["MANUFACTURER", "REPAIR_CENTER", "INSPECTION_LAB"] },
+        "verified": { "type": "boolean" },
+        "verifiedBy": { "type": "string", "maxLength": 128 },
+        "certificationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["address", "name", "providerType", "verified", "createdAt"]
+    },
+    "RepairAttestation": {
+      "title": "Repair & Authenticity Attestation",
+      "description": "EAS-backed or database-backed repair and authenticity record for a registered physical object",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "objectId": { "type": "string", "maxLength": 128 },
+        "orbitId": { "type": "string", "maxLength": 64 },
+        "serviceCenterAddress": { "type": "string", "maxLength": 128 },
+        "serviceCenterName": { "type": "string", "maxLength": 160 },
+        "providerVerified": { "type": "boolean" },
+        "repairDate": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "authenticityStatus": { "type": "string", "enum": ["AUTHENTIC", "REPAIRED_VERIFIED", "PENDING_INSPECTION", "FLAGGED"] },
+        "encodedPayloadDigest": { "type": "string", "maxLength": 128 },
+        "easUid": { "type": "string", "maxLength": 128 },
+        "txHash": { "type": "string", "maxLength": 128 },
+        "verificationMode": { "type": "string", "enum": ["EAS_ON_CHAIN", "DATABASE_VERIFIED", "PENDING_REVIEW", "DEMO_SEED"] },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "objectId", "serviceCenterAddress", "title", "description", "authenticityStatus", "encodedPayloadDigest", "verificationMode", "createdAt"]
+    },
+    "SoulboundCredential": {
+      "title": "Soulbound Reputation Credential",
+      "description": "Non-transferable reputation credential awarded by authorized issuing authorities",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "recipientAddress": { "type": "string", "maxLength": 128 },
+        "issuerAddress": { "type": "string", "maxLength": 128 },
+        "credentialType": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 500 },
+        "evidenceSummary": { "type": "string", "maxLength": 600 },
+        "evidenceHash": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "REVOKED"] },
+        "verificationMode": { "type": "string", "enum": ["SBT_ON_CHAIN", "DATABASE_RECORDED", "DEMO_SEED"] },
+        "nonTransferable": { "type": "boolean" },
+        "issuedAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "recipientAddress", "issuerAddress", "credentialType", "status", "evidenceHash", "issuedAt"]
+    },
+    "CredentialHistoryEvent": {
+      "title": "Credential Issuance History Event",
+      "description": "Audit log for credential issuance, suspension, reinstatement, and revocation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "credentialId": { "type": "string", "maxLength": 128 },
+        "recipientAddress": { "type": "string", "maxLength": 128 },
+        "credentialType": { "type": "string", "maxLength": 64 },
+        "action": { "type": "string", "enum": ["ISSUED", "SUSPENDED", "REINSTATED", "REVOKED"] },
+        "actorAddress": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "timestamp": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "credentialId", "action", "actorAddress", "timestamp"]
+    },
+    "MultiSigVaultConfig": {
+      "title": "Multi-Signature Vault Configuration",
+      "description": "Authorized signer roster and M-of-N approval threshold for protected actions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "threshold": { "type": "number" },
+        "highValueThresholdEth": { "type": "number" },
+        "contractAddress": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "name", "threshold", "updatedAt"]
+    },
+    "MultiSigProposal": {
+      "title": "Multi-Signature Approval Proposal",
+      "description": "Protected high-risk transaction proposal requiring threshold authorized signer signatures",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "vaultId": { "type": "string", "maxLength": 128 },
+        "objectId": { "type": "string", "maxLength": 128 },
+        "actionType": { "type": "string", "enum": ["HIGH_VALUE_TRANSFER", "IDENTITY_UPDATE", "RECOVERY_ACTION", "SIGNER_CONFIG_CHANGE"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "actionHash": { "type": "string", "maxLength": 128 },
+        "proposerAddress": { "type": "string", "maxLength": 128 },
+        "thresholdRequired": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "THRESHOLD_MET", "EXECUTED", "REJECTED", "CANCELLED", "EXPIRED"] },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "vaultId", "objectId", "actionType", "actionHash", "proposerAddress", "thresholdRequired", "status", "expiresAt", "createdAt"]
+    },
+    "ObjectWarranty": {
+      "title": "Object Warranty Record",
+      "description": "Manufacturer warranty policy and validity dates for a physical object",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "objectId": { "type": "string", "maxLength": 128 },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "policyNumber": { "type": "string", "maxLength": 120 },
+        "purchaseDate": { "type": "string", "maxLength": 32 },
+        "durationMonths": { "type": "number" },
+        "expiryDate": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "objectId", "manufacturer", "purchaseDate", "durationMonths", "expiryDate"]
+    },
+    "MaintenanceSchedule": {
+      "title": "Maintenance Schedule",
+      "description": "Recurring or one-time maintenance task schedule for an object",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "objectId": { "type": "string", "maxLength": 128 },
+        "taskTitle": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "maxLength": 64 },
+        "recurringIntervalDays": { "type": "number" },
+        "nextDueDate": { "type": "string", "maxLength": 32 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "objectId", "taskTitle", "nextDueDate", "active"]
+    },
+    "MaintenanceRecord": {
+      "title": "Completed Maintenance Record",
+      "description": "Completed maintenance entry linked to object lifecycle history",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "objectId": { "type": "string", "maxLength": 128 },
+        "taskTitle": { "type": "string", "maxLength": 180 },
+        "performedBy": { "type": "string", "maxLength": 120 },
+        "completedDate": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["id", "objectId", "taskTitle", "performedBy", "completedDate"]
+    },
+    "ConditionAssessment": {
+      "title": "Object Condition Assessment",
+      "description": "Historical AI or rule-based condition and health score evaluation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "objectId": { "type": "string", "maxLength": 128 },
+        "score": { "type": "number" },
+        "category": { "type": "string", "enum": ["Excellent", "Good", "Moderate", "Needs Attention", "Critical"] },
+        "engine": { "type": "string", "enum": ["GEMINI_VISION", "GEMINI_TEXT", "RULE_BASED", "DEMO_SEED"] },
+        "confidence": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "assessedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "objectId", "score", "category", "engine", "assessedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/assets/{assetId}": {
+      "schema": "Asset",
+      "description": "Physical object passports and lifecycle state"
+    },
+    "/assets/{assetId}/events/{eventId}": {
+      "schema": "AssetEvent",
+      "description": "Asset timeline events subcollection"
+    },
+    "/transfers/{transferId}": {
+      "schema": "Transfer",
+      "description": "Custody transfer logs"
+    },
+    "/repairs/{repairId}": {
+      "schema": "Repair",
+      "description": "Certified repairs and maintenance logs"
+    },
+    "/recoveryClaims/{claimId}": {
+      "schema": "RecoveryClaim",
+      "description": "Recovery claims and escrow handshakes"
+    },
+    "/marketplaceListings/{listingId}": {
+      "schema": "MarketplaceListing",
+      "description": "Resale marketplace listings linked to ORBIT passports"
+    },
+    "/marketplaceConnections/{connectionId}": {
+      "schema": "MarketplaceConnection",
+      "description": "Buyer-to-seller connection requests per listing"
+    },
+    "/marketplaceConversations/{conversationId}": {
+      "schema": "MarketplaceConversation",
+      "description": "Private buyer-seller conversations"
+    },
+    "/marketplaceConversations/{conversationId}/messages/{messageId}": {
+      "schema": "MarketplaceMessage",
+      "description": "Messages within a private marketplace conversation"
+    },
+    "/marketplaceOffers/{offerId}": {
+      "schema": "MarketplaceOffer",
+      "description": "Structured price offers and counteroffers"
+    },
+    "/marketplaceNotifications/{notificationId}": {
+      "schema": "MarketplaceNotification",
+      "description": "In-app notifications for marketplace P2P activity"
+    },
+    "/authorizedProviders/{providerId}": {
+      "schema": "AuthorizedProvider",
+      "description": "Verified repair centres, manufacturers, and inspection labs"
+    },
+    "/repairAttestations/{attestationId}": {
+      "schema": "RepairAttestation",
+      "description": "EAS and database-backed repair and authenticity attestations"
+    },
+    "/soulboundCredentials/{credentialId}": {
+      "schema": "SoulboundCredential",
+      "description": "Non-transferable Soulbound reputation credentials"
+    },
+    "/credentialHistory/{eventId}": {
+      "schema": "CredentialHistoryEvent",
+      "description": "Audit trail of credential issuance, suspension, reinstatement, and revocation"
+    },
+    "/multiSigVaults/{vaultId}": {
+      "schema": "MultiSigVaultConfig",
+      "description": "Multi-signature signer rosters and thresholds"
+    },
+    "/multiSigProposals/{proposalId}": {
+      "schema": "MultiSigProposal",
+      "description": "Protected transaction approval proposals with EIP-191 or on-chain signatures"
+    },
+    "/warranties/{warrantyId}": {
+      "schema": "ObjectWarranty",
+      "description": "Warranty records and expiry metadata"
+    },
+    "/maintenanceSchedules/{scheduleId}": {
+      "schema": "MaintenanceSchedule",
+      "description": "Recurring and one-time maintenance task schedules"
+    },
+    "/maintenanceRecords/{recordId}": {
+      "schema": "MaintenanceRecord",
+      "description": "Completed maintenance history logs"
+    },
+    "/conditionAssessments/{assessmentId}": {
+      "schema": "ConditionAssessment",
+      "description": "Historical object health score assessments"
+    }
+  }
+}

@@ -1,0 +1,604 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isNonEmptyStr(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isOptionalStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidListingStatus(status) {
+      return status in [
+        'AVAILABLE',
+        'CONNECTION_REQUESTED',
+        'NEGOTIATING',
+        'PRICE_AGREED',
+        'SOLD',
+        'WITHDRAWN',
+        'ACTIVE',
+        'CANCELLED'
+      ];
+    }
+
+    function isValidOfferStatus(status) {
+      return status in [
+        'PENDING',
+        'ACCEPTED',
+        'REJECTED',
+        'COUNTEROFFER_RECEIVED',
+        'WITHDRAWN',
+        'EXPIRED'
+      ];
+    }
+
+    function isValidMarketplaceListing(data) {
+      return data.keys().hasAll(['id', 'objectId', 'sellerAddress', 'sellerName', 'priceEth', 'listedAt', 'status'])
+        && data.keys().hasOnly([
+          'id', 'objectId', 'orbitId', 'sellerAddress', 'sellerName', 'sellerVerified', 'sellerUid',
+          'priceEth', 'agreedPriceEth', 'agreedBuyerAddress', 'agreedBuyerName', 'agreedOfferId',
+          'listedAt', 'updatedAt', 'status', 'soldToAddress', 'soldToName', 'soldAt', 'saleTxHash',
+          'activeConnectionCount'
+        ])
+        && isValidId(data.id)
+        && isNonEmptyStr(data.objectId, 128)
+        && isNonEmptyStr(data.sellerAddress, 128)
+        && isNonEmptyStr(data.sellerName, 120)
+        && isNonEmptyStr(data.priceEth, 32)
+        && isNonEmptyStr(data.listedAt, 64)
+        && isValidListingStatus(data.status)
+        && isOptionalStr(data, 'orbitId', 64)
+        && isOptionalStr(data, 'sellerUid', 128)
+        && isOptionalStr(data, 'agreedPriceEth', 32)
+        && isOptionalStr(data, 'agreedBuyerAddress', 128)
+        && isOptionalStr(data, 'agreedBuyerName', 120)
+        && isOptionalStr(data, 'agreedOfferId', 128)
+        && isOptionalStr(data, 'updatedAt', 64)
+        && isOptionalStr(data, 'soldToAddress', 128)
+        && isOptionalStr(data, 'soldToName', 120)
+        && isOptionalStr(data, 'soldAt', 64)
+        && isOptionalStr(data, 'saleTxHash', 128)
+        && (!('sellerVerified' in data) || data.sellerVerified is bool)
+        && (!('activeConnectionCount' in data) || data.activeConnectionCount is number);
+    }
+
+    function isValidMarketplaceConnection(data) {
+      return data.keys().hasAll([
+          'id', 'listingId', 'objectId', 'orbitId', 'objectName', 'objectImageUrl',
+          'listedPriceEth', 'buyerAddress', 'buyerName', 'sellerAddress', 'sellerName',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'listingId', 'objectId', 'orbitId', 'objectName', 'objectImageUrl',
+          'listedPriceEth', 'buyerAddress', 'buyerName', 'buyerVerified', 'buyerUid',
+          'sellerAddress', 'sellerName', 'sellerVerified', 'sellerUid',
+          'introMessage', 'status', 'conversationId', 'createdAt', 'updatedAt', 'respondedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.listingId)
+        && isNonEmptyStr(data.objectId, 128)
+        && isNonEmptyStr(data.orbitId, 64)
+        && isNonEmptyStr(data.objectName, 180)
+        && data.objectImageUrl is string && data.objectImageUrl.size() <= 512
+        && isNonEmptyStr(data.listedPriceEth, 32)
+        && isNonEmptyStr(data.buyerAddress, 128)
+        && isNonEmptyStr(data.buyerName, 120)
+        && isNonEmptyStr(data.sellerAddress, 128)
+        && isNonEmptyStr(data.sellerName, 120)
+        && data.buyerAddress.lower() != data.sellerAddress.lower()
+        && data.status in ['PENDING', 'ACCEPTED', 'DECLINED']
+        && isNonEmptyStr(data.createdAt, 64)
+        && isNonEmptyStr(data.updatedAt, 64)
+        && isOptionalStr(data, 'introMessage', 500)
+        && isOptionalStr(data, 'conversationId', 128)
+        && isOptionalStr(data, 'respondedAt', 64)
+        && isOptionalStr(data, 'buyerUid', 128)
+        && isOptionalStr(data, 'sellerUid', 128)
+        && (!('buyerVerified' in data) || data.buyerVerified is bool)
+        && (!('sellerVerified' in data) || data.sellerVerified is bool);
+    }
+
+    function isValidMarketplaceConversation(data) {
+      return data.keys().hasAll([
+          'id', 'connectionId', 'listingId', 'objectId', 'orbitId', 'objectName',
+          'objectImageUrl', 'listedPriceEth', 'buyerAddress', 'buyerName',
+          'sellerAddress', 'sellerName', 'status', 'unreadByBuyer', 'unreadBySeller',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'connectionId', 'listingId', 'objectId', 'orbitId', 'objectName',
+          'objectImageUrl', 'listedPriceEth', 'buyerAddress', 'buyerName',
+          'sellerAddress', 'sellerName', 'status', 'agreedPriceEth', 'agreedOfferId',
+          'latestOfferId', 'latestOfferAmountEth', 'latestOfferStatus', 'latestOfferByRole',
+          'lastMessageText', 'lastMessageAt', 'lastMessageSenderAddress',
+          'unreadByBuyer', 'unreadBySeller', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.connectionId)
+        && isValidId(data.listingId)
+        && isNonEmptyStr(data.objectId, 128)
+        && isNonEmptyStr(data.orbitId, 64)
+        && isNonEmptyStr(data.objectName, 180)
+        && data.objectImageUrl is string && data.objectImageUrl.size() <= 512
+        && isNonEmptyStr(data.listedPriceEth, 32)
+        && isNonEmptyStr(data.buyerAddress, 128)
+        && isNonEmptyStr(data.buyerName, 120)
+        && isNonEmptyStr(data.sellerAddress, 128)
+        && isNonEmptyStr(data.sellerName, 120)
+        && data.buyerAddress.lower() != data.sellerAddress.lower()
+        && data.status in ['ACTIVE', 'PRICE_AGREED', 'COMPLETED', 'CLOSED']
+        && data.unreadByBuyer is number && data.unreadByBuyer >= 0 && data.unreadByBuyer <= 10000
+        && data.unreadBySeller is number && data.unreadBySeller >= 0 && data.unreadBySeller <= 10000
+        && isNonEmptyStr(data.createdAt, 64)
+        && isNonEmptyStr(data.updatedAt, 64)
+        && isOptionalStr(data, 'agreedPriceEth', 32)
+        && isOptionalStr(data, 'agreedOfferId', 128)
+        && isOptionalStr(data, 'latestOfferId', 128)
+        && isOptionalStr(data, 'latestOfferAmountEth', 32)
+        && (!('latestOfferStatus' in data) || isValidOfferStatus(data.latestOfferStatus))
+        && (!('latestOfferByRole' in data) || data.latestOfferByRole in ['BUYER', 'SELLER'])
+        && isOptionalStr(data, 'lastMessageText', 1000)
+        && isOptionalStr(data, 'lastMessageAt', 64)
+        && isOptionalStr(data, 'lastMessageSenderAddress', 128);
+    }
+
+    function isValidMarketplaceMessage(data, convId) {
+      return data.keys().hasAll([
+          'id', 'conversationId', 'listingId', 'senderAddress', 'senderName',
+          'senderRole', 'kind', 'text', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'conversationId', 'listingId', 'senderAddress', 'senderName',
+          'senderRole', 'kind', 'text', 'offerId', 'offerAmountEth', 'offerStatus',
+          'status', 'createdAt', 'readAt'
+        ])
+        && isValidId(data.id)
+        && data.conversationId == convId
+        && isValidId(data.listingId)
+        && isNonEmptyStr(data.senderAddress, 128)
+        && isNonEmptyStr(data.senderName, 120)
+        && data.senderRole in ['BUYER', 'SELLER', 'SYSTEM']
+        && data.kind in ['TEXT', 'OFFER_EVENT', 'SYSTEM']
+        && isNonEmptyStr(data.text, 1000)
+        && data.status in ['SENDING', 'SENT', 'DELIVERED', 'READ']
+        && isNonEmptyStr(data.createdAt, 64)
+        && isOptionalStr(data, 'offerId', 128)
+        && isOptionalStr(data, 'offerAmountEth', 32)
+        && (!('offerStatus' in data) || isValidOfferStatus(data.offerStatus))
+        && isOptionalStr(data, 'readAt', 64);
+    }
+
+    function isValidMarketplaceOffer(data) {
+      return data.keys().hasAll([
+          'id', 'conversationId', 'connectionId', 'listingId', 'objectId',
+          'buyerAddress', 'buyerName', 'sellerAddress', 'sellerName',
+          'proposedByAddress', 'proposedByRole', 'amountEth', 'listedPriceEth',
+          'status', 'roundNumber', 'expiresAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'conversationId', 'connectionId', 'listingId', 'objectId',
+          'buyerAddress', 'buyerName', 'sellerAddress', 'sellerName',
+          'proposedByAddress', 'proposedByRole', 'amountEth', 'listedPriceEth',
+          'note', 'status', 'parentOfferId', 'roundNumber', 'expiresAt',
+          'createdAt', 'updatedAt', 'respondedAt', 'respondedByAddress'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.conversationId)
+        && isValidId(data.connectionId)
+        && isValidId(data.listingId)
+        && isNonEmptyStr(data.objectId, 128)
+        && isNonEmptyStr(data.buyerAddress, 128)
+        && isNonEmptyStr(data.buyerName, 120)
+        && isNonEmptyStr(data.sellerAddress, 128)
+        && isNonEmptyStr(data.sellerName, 120)
+        && data.buyerAddress.lower() != data.sellerAddress.lower()
+        && isNonEmptyStr(data.proposedByAddress, 128)
+        && data.proposedByRole in ['BUYER', 'SELLER']
+        && isNonEmptyStr(data.amountEth, 32)
+        && isNonEmptyStr(data.listedPriceEth, 32)
+        && isValidOfferStatus(data.status)
+        && data.roundNumber is number && data.roundNumber >= 1 && data.roundNumber <= 1000
+        && isNonEmptyStr(data.expiresAt, 64)
+        && isNonEmptyStr(data.createdAt, 64)
+        && isNonEmptyStr(data.updatedAt, 64)
+        && isOptionalStr(data, 'note', 500)
+        && isOptionalStr(data, 'parentOfferId', 128)
+        && isOptionalStr(data, 'respondedAt', 64)
+        && isOptionalStr(data, 'respondedByAddress', 128);
+    }
+
+    function isValidMarketplaceNotification(data) {
+      return data.keys().hasAll([
+          'id', 'recipientAddress', 'actorAddress', 'actorName', 'type',
+          'title', 'message', 'listingId', 'objectId', 'read', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'recipientAddress', 'actorAddress', 'actorName', 'type',
+          'title', 'message', 'listingId', 'objectId', 'conversationId',
+          'connectionId', 'offerId', 'read', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isNonEmptyStr(data.recipientAddress, 128)
+        && isNonEmptyStr(data.actorAddress, 128)
+        && isNonEmptyStr(data.actorName, 120)
+        && data.type in [
+          'CONNECTION_REQUESTED',
+          'CONNECTION_ACCEPTED',
+          'CONNECTION_DECLINED',
+          'NEW_MESSAGE',
+          'OFFER_SUBMITTED',
+          'OFFER_ACCEPTED',
+          'OFFER_REJECTED',
+          'COUNTEROFFER_RECEIVED',
+          'OFFER_WITHDRAWN',
+          'LISTING_STATUS_CHANGED'
+        ]
+        && isNonEmptyStr(data.title, 160)
+        && isNonEmptyStr(data.message, 500)
+        && isValidId(data.listingId)
+        && isNonEmptyStr(data.objectId, 128)
+        && data.read is bool
+        && isNonEmptyStr(data.createdAt, 64)
+        && isOptionalStr(data, 'conversationId', 128)
+        && isOptionalStr(data, 'connectionId', 128)
+        && isOptionalStr(data, 'offerId', 128);
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() && (request.auth.uid == userId);
+      allow delete: if false;
+    }
+
+    // Physical Object Assets
+    match /assets/{assetId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+
+      match /events/{eventId} {
+        allow read, create: if true;
+        allow update, delete: if false;
+      }
+    }
+
+    // Custody Transfers
+    match /transfers/{transferId} {
+      allow read, write: if true;
+    }
+
+    // Service & Repair Records
+    match /repairs/{repairId} {
+      allow read, write: if true;
+    }
+
+    // Recovery Claims & Escrow Handshakes
+    match /recoveryClaims/{claimId} {
+      allow read, write: if true;
+    }
+
+    // System & connection test docs
+    match /system/{docId} {
+      allow read, write: if true;
+    }
+
+    match /test/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Marketplace Listings
+    match /marketplaceListings/{listingId} {
+      allow read: if true;
+      allow create: if isValidId(listingId) && isValidMarketplaceListing(incoming())
+        && incoming().id == listingId
+        && exists(/databases/$(database)/documents/assets/$(incoming().objectId));
+      allow update: if isValidId(listingId) && isValidMarketplaceListing(incoming())
+        && incoming().id == existing().id
+        && incoming().objectId == existing().objectId
+        && incoming().sellerAddress == existing().sellerAddress
+        && incoming().listedAt == existing().listedAt
+        && existing().status != 'SOLD'
+        && existing().status != 'WITHDRAWN'
+        && existing().status != 'CANCELLED';
+      allow delete: if false;
+    }
+
+    // Marketplace Connections
+    match /marketplaceConnections/{connectionId} {
+      allow read: if true;
+      allow create: if isValidId(connectionId) && isValidMarketplaceConnection(incoming())
+        && incoming().id == connectionId
+        && incoming().status == 'PENDING'
+        && exists(/databases/$(database)/documents/marketplaceListings/$(incoming().listingId));
+      allow update: if isValidId(connectionId) && isValidMarketplaceConnection(incoming())
+        && incoming().id == existing().id
+        && incoming().listingId == existing().listingId
+        && incoming().objectId == existing().objectId
+        && incoming().buyerAddress == existing().buyerAddress
+        && incoming().sellerAddress == existing().sellerAddress
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'conversationId', 'updatedAt', 'respondedAt', 'introMessage']);
+      allow delete: if false;
+    }
+
+    // Marketplace Conversations & Messages
+    match /marketplaceConversations/{conversationId} {
+      allow read: if true;
+      allow create: if isValidId(conversationId) && isValidMarketplaceConversation(incoming())
+        && incoming().id == conversationId
+        && exists(/databases/$(database)/documents/marketplaceConnections/$(incoming().connectionId))
+        && exists(/databases/$(database)/documents/marketplaceListings/$(incoming().listingId));
+      allow update: if isValidId(conversationId) && isValidMarketplaceConversation(incoming())
+        && incoming().id == existing().id
+        && incoming().connectionId == existing().connectionId
+        && incoming().listingId == existing().listingId
+        && incoming().objectId == existing().objectId
+        && incoming().buyerAddress == existing().buyerAddress
+        && incoming().sellerAddress == existing().sellerAddress
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'agreedPriceEth', 'agreedOfferId', 'latestOfferId',
+          'latestOfferAmountEth', 'latestOfferStatus', 'latestOfferByRole',
+          'lastMessageText', 'lastMessageAt', 'lastMessageSenderAddress',
+          'unreadByBuyer', 'unreadBySeller', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if true;
+        allow create: if isValidId(messageId) && isValidMarketplaceMessage(incoming(), conversationId)
+          && incoming().id == messageId
+          && exists(/databases/$(database)/documents/marketplaceConversations/$(conversationId));
+        allow update: if isValidId(messageId) && isValidMarketplaceMessage(incoming(), conversationId)
+          && incoming().id == existing().id
+          && incoming().conversationId == existing().conversationId
+          && incoming().senderAddress == existing().senderAddress
+          && incoming().text == existing().text
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'readAt']);
+        allow delete: if false;
+      }
+    }
+
+    // Marketplace Price Offers & Counteroffers
+    match /marketplaceOffers/{offerId} {
+      allow read: if true;
+      allow create: if isValidId(offerId) && isValidMarketplaceOffer(incoming())
+        && incoming().id == offerId
+        && incoming().status == 'PENDING'
+        && exists(/databases/$(database)/documents/marketplaceConversations/$(incoming().conversationId))
+        && exists(/databases/$(database)/documents/marketplaceListings/$(incoming().listingId));
+      allow update: if isValidId(offerId) && isValidMarketplaceOffer(incoming())
+        && incoming().id == existing().id
+        && incoming().conversationId == existing().conversationId
+        && incoming().connectionId == existing().connectionId
+        && incoming().listingId == existing().listingId
+        && incoming().objectId == existing().objectId
+        && incoming().buyerAddress == existing().buyerAddress
+        && incoming().sellerAddress == existing().sellerAddress
+        && incoming().proposedByAddress == existing().proposedByAddress
+        && incoming().proposedByRole == existing().proposedByRole
+        && incoming().amountEth == existing().amountEth
+        && incoming().createdAt == existing().createdAt
+        && existing().status in ['PENDING', 'COUNTEROFFER_RECEIVED']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'respondedAt', 'respondedByAddress']);
+      allow delete: if false;
+    }
+
+    // Marketplace Notifications
+    match /marketplaceNotifications/{notificationId} {
+      allow read: if true;
+      allow create: if isValidId(notificationId) && isValidMarketplaceNotification(incoming())
+        && incoming().id == notificationId
+        && incoming().read == false;
+      allow update: if isValidId(notificationId) && isValidMarketplaceNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().recipientAddress == existing().recipientAddress
+        && incoming().type == existing().type
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Feature 1: Authorized Providers & Repair/Authenticity Attestations
+    // =========================================================================
+    match /authorizedProviders/{providerId} {
+      allow read: if true;
+      allow create, update: if isValidId(providerId)
+        && isNonEmptyStr(incoming().address, 128)
+        && isNonEmptyStr(incoming().name, 160)
+        && incoming().providerType in ['MANUFACTURER', 'REPAIR_CENTER', 'INSPECTION_LAB']
+        && incoming().verified is bool;
+      allow delete: if false;
+    }
+
+    match /repairAttestations/{attestationId} {
+      allow read: if true;
+      allow create: if isValidId(attestationId)
+        && incoming().id == attestationId
+        && isNonEmptyStr(incoming().objectId, 128)
+        && isNonEmptyStr(incoming().serviceCenterAddress, 128)
+        && isNonEmptyStr(incoming().title, 180)
+        && isNonEmptyStr(incoming().description, 1000)
+        && incoming().authenticityStatus in ['AUTHENTIC', 'REPAIRED_VERIFIED', 'PENDING_INSPECTION', 'FLAGGED']
+        && isNonEmptyStr(incoming().encodedPayloadDigest, 128)
+        && incoming().verificationMode in ['EAS_ON_CHAIN', 'DATABASE_VERIFIED', 'PENDING_REVIEW', 'DEMO_SEED']
+        && isNonEmptyStr(incoming().createdAt, 64);
+      allow update: if isValidId(attestationId)
+        && incoming().id == existing().id
+        && incoming().objectId == existing().objectId
+        && incoming().serviceCenterAddress == existing().serviceCenterAddress
+        && incoming().encodedPayloadDigest == existing().encodedPayloadDigest
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'authenticityStatus', 'providerVerified', 'easUid', 'txHash', 'verificationMode', 'verifiedAt', 'schemaUid', 'chainId'
+        ]);
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Feature 2: Soulbound Reputation Credentials (Non-transferable + No self-issue)
+    // =========================================================================
+    match /soulboundCredentials/{credentialId} {
+      allow read: if true;
+      allow create: if isValidId(credentialId)
+        && incoming().id == credentialId
+        && isNonEmptyStr(incoming().recipientAddress, 128)
+        && isNonEmptyStr(incoming().issuerAddress, 128)
+        && incoming().issuerAddress.lower() != incoming().recipientAddress.lower()
+        && incoming().nonTransferable == true
+        && incoming().status in ['ACTIVE', 'SUSPENDED', 'REVOKED']
+        && isNonEmptyStr(incoming().credentialType, 64)
+        && isNonEmptyStr(incoming().evidenceHash, 128)
+        && isNonEmptyStr(incoming().issuedAt, 64);
+      allow update: if isValidId(credentialId)
+        && incoming().id == existing().id
+        && incoming().recipientAddress == existing().recipientAddress
+        && incoming().issuerAddress == existing().issuerAddress
+        && incoming().credentialType == existing().credentialType
+        && incoming().nonTransferable == true
+        && existing().status != 'REVOKED'
+        && incoming().status in ['ACTIVE', 'SUSPENDED', 'REVOKED']
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'statusReason', 'updatedAt', 'tokenId', 'contractAddress', 'txHash', 'verificationMode'
+        ]);
+      allow delete: if false;
+    }
+
+    match /credentialHistory/{eventId} {
+      allow read: if true;
+      allow create: if isValidId(eventId)
+        && incoming().id == eventId
+        && isNonEmptyStr(incoming().credentialId, 128)
+        && incoming().action in ['ISSUED', 'SUSPENDED', 'REINSTATED', 'REVOKED']
+        && isNonEmptyStr(incoming().actorAddress, 128)
+        && isNonEmptyStr(incoming().timestamp, 64);
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // Feature 3: Multi-Signature Asset Protection Vaults & Proposals
+    // =========================================================================
+    match /multiSigVaults/{vaultId} {
+      allow read: if true;
+      allow create, update: if isValidId(vaultId)
+        && incoming().id == vaultId
+        && incoming().threshold is number
+        && incoming().threshold >= 2
+        && incoming().signers is list
+        && incoming().signers.size() >= 2
+        && incoming().signers.size() <= 10;
+      allow delete: if false;
+    }
+
+    match /multiSigProposals/{proposalId} {
+      allow read: if true;
+      allow create: if isValidId(proposalId)
+        && incoming().id == proposalId
+        && isNonEmptyStr(incoming().vaultId, 128)
+        && isNonEmptyStr(incoming().objectId, 128)
+        && incoming().actionType in ['HIGH_VALUE_TRANSFER', 'IDENTITY_UPDATE', 'RECOVERY_ACTION', 'SIGNER_CONFIG_CHANGE']
+        && isNonEmptyStr(incoming().actionHash, 128)
+        && isNonEmptyStr(incoming().proposerAddress, 128)
+        && incoming().thresholdRequired is number
+        && incoming().thresholdRequired >= 2
+        && incoming().status in ['PENDING', 'THRESHOLD_MET', 'EXECUTED', 'REJECTED', 'CANCELLED', 'EXPIRED']
+        && incoming().approvals is list && incoming().approvals.size() <= 10
+        && incoming().rejections is list && incoming().rejections.size() <= 10;
+      allow update: if isValidId(proposalId)
+        && incoming().id == existing().id
+        && incoming().vaultId == existing().vaultId
+        && incoming().objectId == existing().objectId
+        && incoming().actionHash == existing().actionHash
+        && incoming().proposerAddress == existing().proposerAddress
+        && incoming().thresholdRequired == existing().thresholdRequired
+        && !(existing().status in ['EXECUTED', 'REJECTED', 'CANCELLED', 'EXPIRED'])
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'approvals', 'rejections', 'status', 'executedAt', 'executedTxHash', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Feature 5: Smart Maintenance & Warranty Manager
+    // =========================================================================
+    match /warranties/{warrantyId} {
+      allow read: if true;
+      allow create, update: if isValidId(warrantyId)
+        && incoming().id == warrantyId
+        && isNonEmptyStr(incoming().objectId, 128)
+        && isNonEmptyStr(incoming().manufacturer, 120)
+        && isNonEmptyStr(incoming().purchaseDate, 32)
+        && incoming().durationMonths is number
+        && incoming().durationMonths >= 1 && incoming().durationMonths <= 240
+        && isNonEmptyStr(incoming().expiryDate, 32);
+      allow delete: if isValidId(warrantyId);
+    }
+
+    match /maintenanceSchedules/{scheduleId} {
+      allow read: if true;
+      allow create, update: if isValidId(scheduleId)
+        && incoming().id == scheduleId
+        && isNonEmptyStr(incoming().objectId, 128)
+        && isNonEmptyStr(incoming().taskTitle, 180)
+        && incoming().recurringIntervalDays is number
+        && incoming().recurringIntervalDays >= 0 && incoming().recurringIntervalDays <= 3650
+        && isNonEmptyStr(incoming().nextDueDate, 32)
+        && incoming().active is bool;
+      allow delete: if isValidId(scheduleId);
+    }
+
+    match /maintenanceRecords/{recordId} {
+      allow read: if true;
+      allow create: if isValidId(recordId)
+        && incoming().id == recordId
+        && isNonEmptyStr(incoming().objectId, 128)
+        && isNonEmptyStr(incoming().taskTitle, 180)
+        && isNonEmptyStr(incoming().performedBy, 120)
+        && isNonEmptyStr(incoming().completedDate, 64);
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // Feature 6: Object Condition & Health Assessments
+    // =========================================================================
+    match /conditionAssessments/{assessmentId} {
+      allow read: if true;
+      allow create: if isValidId(assessmentId)
+        && incoming().id == assessmentId
+        && isNonEmptyStr(incoming().objectId, 128)
+        && incoming().score is number
+        && incoming().score >= 0 && incoming().score <= 100
+        && incoming().category in ['Excellent', 'Good', 'Moderate', 'Needs Attention', 'Critical']
+        && incoming().engine in ['GEMINI_VISION', 'GEMINI_TEXT', 'RULE_BASED', 'DEMO_SEED']
+        && isNonEmptyStr(incoming().assessedAt, 64);
+      allow update, delete: if false;
+    }
+  }
+}
