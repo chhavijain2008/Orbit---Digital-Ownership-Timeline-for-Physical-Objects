@@ -1135,14 +1135,21 @@ app.post('/api/auth/wallet/logout', (req, res) => {
   return res.json({ ok: true });
 });
 
-if (process.env.NODE_ENV === 'production') {
-  const distPath = path.join(__dirname, 'dist');
-  app.use(express.static(distPath));
-  app.get('*', (_req, res) => res.sendFile(path.join(distPath, 'index.html')));
-} else {
-  const { createServer } = await import('vite');
-  const vite = await createServer({ server: { middlewareMode: true }, appType: 'spa' });
-  app.use(vite.middlewares);
+// Vercel runs this Express application as a serverless function through api/[...path].js.
+// Keep the local development/static-server behaviour unchanged outside Vercel.
+if (!process.env.VERCEL) {
+  if (process.env.NODE_ENV === 'production') {
+    const distPath = path.join(__dirname, 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => res.sendFile(path.join(distPath, 'index.html')));
+  } else {
+    const { createServer } = await import('vite');
+    const vite = await createServer({ server: { middlewareMode: true }, appType: 'spa' });
+    app.use(vite.middlewares);
+  }
+
+  app.listen(PORT, '0.0.0.0', () => console.log(`ORBIT app + TinyFish API listening on http://localhost:${PORT}`));
 }
 
-app.listen(PORT, '0.0.0.0', () => console.log(`ORBIT app + TinyFish API listening on http://localhost:${PORT}`));
+// Export the same configured app for Vercel's Node.js function runtime.
+export default app;
